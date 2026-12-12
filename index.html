@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskOps — Sistem Task Operasional Harian</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="check-square" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight">TaskOps</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Sistem Operasional Harian & Follow-Up</p>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- Panduan Button -->
+        <button onclick="openGuideModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 transition">
+          <i data-lucide="book-open" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Aturan Main</span>
+        </button>
+
+        <!-- Backup / Sync Dropdown Trigger -->
+        <button onclick="openBackupModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition" title="Export / Import JSON">
+          <i data-lucide="arrow-up-down" class="w-4 h-4"></i>
+          <span class="hidden md:inline">Backup JSON</span>
+        </button>
+
+        <!-- Dark Mode Toggle -->
+        <button onclick="toggleDarkMode()" id="darkModeBtn" class="p-2.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 transition" title="Ganti Tema Terang/Gelap">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+        </button>
+
+        <!-- Primary Add Task Button (Desktop) -->
+        <button onclick="openTaskModal()" class="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Tambah Task</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Sample Data Banner (Tampil jika masih ada data contoh) -->
+  <div id="sampleBanner" class="hidden bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/60">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+      <div class="flex items-center gap-2 text-amber-800 dark:text-amber-200">
+        <i data-lucide="sparkles" class="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400"></i>
+        <span>Ini adalah <strong>data contoh</strong> agar kamu bisa langsung mencoba alurnya.</span>
+      </div>
+      <button onclick="clearSampleData()" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-medium text-xs transition shadow-sm">
+        Hapus Data Contoh & Mulai dari Nol
+      </button>
+    </div>
+  </div>
+
+  <!-- Quick Summary & Search Bar -->
+  <section class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-2">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <!-- Status Badges -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span id="statFocus" class="px-3 py-1.5 rounded-xl font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 shadow-xs">
+          Fokus Hari Ini: 0/5
+        </span>
+        <span id="statOverdue" class="px-3 py-1.5 rounded-xl font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 shadow-xs">
+          Follow-Up Jatuh Tempo: 0
+        </span>
+        <span id="statDone" class="px-3 py-1.5 rounded-xl font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 shadow-xs">
+          Selesai: 0
+        </span>
+      </div>
+
+      <!-- Search Input -->
+      <div class="relative w-full md:w-72">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+        <input type="text" id="searchInput" oninput="renderBoard()" placeholder="Cari task, PIC, atau no. PR/PO..." class="w-full pl-9 pr-4 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+      </div>
+    </div>
+
+    <!-- Mobile Tab Navigation (Hanya muncul di layar kecil/HP) -->
+    <div class="grid grid-cols-4 gap-1.5 mt-4 lg:hidden bg-slate-200/70 dark:bg-slate-900 p-1 rounded-2xl">
+      <button onclick="setMobileTab('today')" id="tab-today" class="mobile-tab-btn py-2 px-1 rounded-xl text-xs font-semibold text-center transition">
+        1. Hari Ini
+      </button>
+      <button onclick="setMobileTab('inbox')" id="tab-inbox" class="mobile-tab-btn py-2 px-1 rounded-xl text-xs font-semibold text-center transition">
+        2. Masuk
+      </button>
+      <button onclick="setMobileTab('waiting')" id="tab-waiting" class="mobile-tab-btn py-2 px-1 rounded-xl text-xs font-semibold text-center transition">
+        3. Waiting
+      </button>
+      <button onclick="setMobileTab('routine')" id="tab-routine" class="mobile-tab-btn py-2 px-1 rounded-xl text-xs font-semibold text-center transition">
+        4. Rutin
+      </button>
+    </div>
+  </section>
+
+  <!-- Main Board (4 Columns on Desktop, Tabbed on Mobile) -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 flex-1">
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-5 items-start">
+
+      <!-- COLUMN 1: 1. Hari Ini (Fokus Utama) -->
+      <div id="col-today" class="board-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+              <h2 class="font-bold text-sm text-slate-900 dark:text-white">1. Hari Ini (Fokus)</h2>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Maksimal 5 task paling krusial</p>
+          </div>
+          <span id="badge-today" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+            0/5
+          </span>
+        </div>
+        <!-- Warning jika lebih dari 5 -->
+        <div id="focusLimitWarning" class="hidden mx-3 mt-3 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-[11px] text-rose-700 dark:text-rose-300 flex items-start gap-2">
+          <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+          <span>Fokus melebihi 5 task! Geser sebagian ke <strong>Mendadak / Masuk</strong> agar tidak kewalahan.</span>
+        </div>
+        <div id="list-today" class="p-3 space-y-2.5 min-h-[220px]"></div>
+        <div class="p-3 pt-0">
+          <button onclick="openTaskModal('today')" class="w-full py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-500 hover:text-indigo-600 hover:border-indigo-400 dark:hover:text-indigo-400 transition flex items-center justify-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Fokus Hari Ini
+          </button>
+        </div>
+      </div>
+
+      <!-- COLUMN 2: 2. Mendadak / Masuk (Inbox) -->
+      <div id="col-inbox" class="board-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+              <h2 class="font-bold text-sm text-slate-900 dark:text-white">2. Mendadak / Masuk</h2>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Tampung dulu, jangan langsung panik</p>
+          </div>
+          <span id="badge-inbox" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+            0
+          </span>
+        </div>
+        <div id="list-inbox" class="p-3 space-y-2.5 min-h-[220px]"></div>
+        <div class="p-3 pt-0">
+          <button onclick="openTaskModal('inbox')" class="w-full py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-500 hover:text-amber-600 hover:border-amber-400 dark:hover:text-amber-400 transition flex items-center justify-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tampung Task Dadakan
+          </button>
+        </div>
+      </div>
+
+      <!-- COLUMN 3: 3. Waiting / Follow-Up -->
+      <div id="col-waiting" class="board-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+              <h2 class="font-bold text-sm text-slate-900 dark:text-white">3. Waiting / Follow-Up</h2>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Bola di pihak lain / vendor / approval</p>
+          </div>
+          <span id="badge-waiting" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300">
+            0
+          </span>
+        </div>
+        <div id="list-waiting" class="p-3 space-y-2.5 min-h-[220px]"></div>
+        <div class="p-3 pt-0">
+          <button onclick="openTaskModal('waiting')" class="w-full py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-500 hover:text-rose-600 hover:border-rose-400 dark:hover:text-rose-400 transition flex items-center justify-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Jadwal Follow-Up
+          </button>
+        </div>
+      </div>
+
+      <!-- COLUMN 4: 4. Rutin Mingguan -->
+      <div id="col-routine" class="board-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col">
+        <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              <h2 class="font-bold text-sm text-slate-900 dark:text-white">4. Rutin Mingguan</h2>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Checklist berulang tiap minggu</p>
+          </div>
+          <button onclick="resetWeeklyTasks()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900/60 transition flex items-center gap-1 shrink-0" title="Aktifkan ulang semua checklist rutin mingguan">
+            <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reset
+          </button>
+        </div>
+        <div id="list-routine" class="p-3 space-y-2.5 min-h-[220px]"></div>
+        <div class="p-3 pt-0">
+          <button onclick="openTaskModal('routine')" class="w-full py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-500 hover:text-emerald-600 hover:border-emerald-400 dark:hover:text-emerald-400 transition flex items-center justify-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Task Rutin
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Completed Section (Collapsible) -->
+    <div class="mt-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+      <button onclick="toggleCompletedSection()" class="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 dark:text-emerald-400"></i>
+          <span class="font-semibold text-sm text-slate-900 dark:text-white">Selesai Hari Ini / Riwayat Selesai</span>
+          <span id="completedCountBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span onclick="event.stopPropagation(); clearCompletedTasks()" id="clearCompletedBtn" class="hidden text-xs text-rose-600 hover:underline font-medium">Bersihkan Semua</span>
+          <i id="completedChevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform"></i>
+        </div>
+      </button>
+      <div id="completedListWrapper" class="hidden border-t border-slate-100 dark:border-slate-800 p-4">
+        <div id="list-completed" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Floating Action Button (Mobile) -->
+  <button onclick="openTaskModal()" class="sm:hidden fixed bottom-5 right-5 z-30 w-14 h-14 rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 flex items-center justify-center hover:bg-indigo-700 active:scale-95 transition" aria-label="Tambah Task">
+    <i data-lucide="plus" class="w-6 h-6"></i>
+  </button>
+
+  <!-- MODAL: Tambah / Edit Task -->
+  <div id="taskModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden animate-in fade-in duration-150">
+      <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="taskModalTitle" class="font-bold text-base text-slate-900 dark:text-white">Tambah Task Baru</h3>
+        <button onclick="closeTaskModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="taskForm" onsubmit="saveTask(event)" class="p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+        <input type="hidden" id="taskId" />
+
+        <!-- Judul Task -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Judul Task / Pekerjaan *</label>
+          <input type="text" id="taskTitle" required placeholder="Contoh: Follow up quotation vendor AC / Submit PR #402" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <!-- Kategori & Prioritas -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Masuk ke Daftar (List)</label>
+            <select id="taskCategory" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="today">1. Hari Ini (Fokus Utama)</option>
+              <option value="inbox">2. Mendadak / Masuk (Inbox)</option>
+              <option value="waiting">3. Waiting / Follow-Up</option>
+              <option value="routine">4. Rutin Mingguan</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Tingkat Prioritas</label>
+            <select id="taskPriority" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="normal">Normal</option>
+              <option value="urgent">Urgent / Tinggi</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- PIC / Vendor & Waktu Follow-up -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">PIC / Vendor / Pihak Terkait</label>
+            <input type="text" id="taskPic" placeholder="Misal: PT Maju Jaya / Pak Budi" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Jadwal Follow-Up / Deadline</label>
+            <input type="datetime-local" id="taskDueDate" class="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Catatan / Referensi -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Catatan / Referensi Dokumen (Opsional)</label>
+          <textarea id="taskNotes" rows="2" placeholder="No. PR/PO, link Google Sheets, atau detail singkat..." class="w-full px-3.5 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+
+        <!-- Submit Buttons -->
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeTaskModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+            Batal
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition">
+            Simpan Task
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Panduan & Aturan Main -->
+  <div id="guideModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="compass" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+          <h3 class="font-bold text-base text-slate-900 dark:text-white">Aturan Main & Ritme Harian 10 Menit</h3>
+        </div>
+        <button onclick="closeGuideModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 text-sm text-slate-700 dark:text-slate-300">
+        <!-- Aturan Saat Task Mendadak Masuk -->
+        <div class="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/60 space-y-2.5">
+          <h4 class="font-bold text-indigo-900 dark:text-indigo-200 flex items-center gap-2">
+            <i data-lucide="zap" class="w-4 h-4 text-indigo-600"></i>
+            Aturan Main Saat Task Mendadak Masuk
+          </h4>
+          <ul class="space-y-2 text-xs sm:text-sm">
+            <li class="flex items-start gap-2">
+              <span class="font-bold text-indigo-600">1.</span>
+              <span><strong>Aturan 2 Menit:</strong> Kalau task baru bisa kelar di bawah 2 menit (balas chat singkat, forward file), kerjakan detik itu juga tanpa perlu dicatat.</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="font-bold text-indigo-600">2.</span>
+              <span><strong>Tampung Dulu di Inbox:</strong> Kalau butuh waktu &gt; 2 menit, masukkan ke kolom <em>2. Mendadak / Masuk</em>. Selesaikan dulu fokus utama di kolom <em>1. Hari Ini</em> (kecuali darurat operasional).</span>
+            </li>
+            <li class="flex items-start gap-2">
+              <span class="font-bold text-indigo-600">3.</span>
+              <span><strong>Oper ke Waiting / Follow-Up:</strong> Begitu bagian kamu selesai (misal: PR sudah submit / email terkirim ke vendor), jangan langsung dicentang selesai—klik tombol <strong>"→ Waiting"</strong> dan pasang tanggal follow-up.</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Ritme Harian 10 Menit -->
+        <div class="space-y-3">
+          <h4 class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <i data-lucide="clock" class="w-4 h-4 text-emerald-600"></i>
+            Ritme Harian 10 Menit (Anti Lupa & Anti Numpuk)
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+              <div class="font-bold text-slate-900 dark:text-white mb-1">🌅 Pagi (5 Menit)</div>
+              <p class="text-slate-600 dark:text-slate-400">Cek kolom <strong>Waiting</strong> yang jatuh tempo hari ini, lalu pilih maks. 3–5 task terpenting dari <strong>Masuk</strong> ke <strong>Hari Ini</strong>.</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+              <div class="font-bold text-slate-900 dark:text-white mb-1">☀️ Siang (2 Menit)</div>
+              <p class="text-slate-600 dark:text-slate-400">Setelah istirahat, cek sekilas kolom <strong>Mendadak / Masuk</strong> dan atur ulang prioritas jika ada request mendesak.</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+              <div class="font-bold text-slate-900 dark:text-white mb-1">🌆 Sore (3 Menit)</div>
+              <p class="text-slate-600 dark:text-slate-400">Pastikan semua urusan yang menggantung ke orang lain sudah masuk kolom <strong>Waiting / Follow-Up</strong> lengkap dengan jadwalnya.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+        <button onclick="closeGuideModal()" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition">
+          Siap, Paham!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Backup / Sync JSON (GitHub Pages Friendly) -->
+  <div id="backupModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="font-bold text-base text-slate-900 dark:text-white">Backup & Pindah Data (JSON)</h3>
+        <button onclick="closeBackupModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 text-sm">
+        <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          Karena aplikasi ini berjalan 100% statis di browser (cocok untuk <strong>GitHub Pages</strong>), data tersimpan otomatis di perangkat ini. Gunakan fitur di bawah untuk memindahkan data antara HP dan Laptop.
+        </p>
+
+        <div class="space-y-2.5">
+          <button onclick="exportJSON()" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            Download Backup (.json)
+          </button>
+
+          <label class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            Restore / Import File (.json)
+            <input type="file" id="importFileInput" accept=".json" onchange="importJSON(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Konfirmasi Custom (Pengganti confirm() bawaan browser) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+          <i data-lucide="help-circle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h4 id="confirmTitle" class="font-bold text-base text-slate-900 dark:text-white">Konfirmasi</h4>
+          <p id="confirmMessage" class="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          Batal
+        </button>
+        <button id="confirmOkBtn" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition">
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // STATE & LOCAL STORAGE CONFIGURATION
+    // ==========================================
+    const STORAGE_KEY = 'taskops_daily_system_v1';
+    const SAMPLE_FLAG_KEY = 'taskops_is_sample_v1';
+    const THEME_KEY = 'taskops_theme_v1';
+
+    let tasks = [];
+    let activeMobileTab = 'today';
+    let isCompletedOpen = false;
+    let pendingConfirmCallback = null;
+
+    // Helper untuk membuat format datetime-local relative terhadap hari ini
+    function getRelativeDateTime(dayOffset = 0, hour = 14, minute = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + dayOffset);
+      d.setHours(hour, minute, 0, 0);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    // Data Contoh Awal untuk Simulasi Operasional Harian
+    function getInitialSampleTasks() {
+      return [
+        {
+          id: 'sample-1',
+          title: 'Finalisasi & Submit PR Pengadaan Sparepart Mesin #04',
+          category: 'today',
+          priority: 'urgent',
+          pic: 'Tim Purchasing',
+          dueDate: getRelativeDateTime(0, 15, 0),
+          notes: 'Ref: PR-2026-0891, lampirkan 3 penawaran harga.',
+          completed: false,
+          isSample: true,
+          createdAt: Date.now() - 3600000
+        },
+        {
+          id: 'sample-2',
+          title: 'Cek kesesuaian surat jalan pengiriman barang gudang',
+          category: 'today',
+          priority: 'normal',
+          pic: 'Kepala Gudang',
+          dueDate: getRelativeDateTime(0, 16, 30),
+          notes: 'Pastikan qty batch sesuai PO-1142.',
+          completed: false,
+          isSample: true,
+          createdAt: Date.now() - 3000000
+        },
+        {
+          id: 'sample-3',
+          title: 'Request dadakan: Cek selisih tagihan ekspedisi bulan lalu',
+          category: 'inbox',
+          priority: 'urgent',
+          pic: 'Finance / Bu Rina',
+          dueDate: '',
+          notes: 'Baru masuk via WA tadi pagi, cek setelah PR selesai.',
+          completed: false,
+          isSample: true,
+          createdAt: Date.now() - 1800000
+        },
+        {
+          id: 'sample-4',
+          title: 'Minta revisi jadwal maintenance AC ruang server',
+          category: 'inbox',
+          priority: 'normal',
+          pic: 'IT Support',
+          dueDate: '',
+          notes: '',
+          completed: false,
+          isSample: true,
+          createdAt: Date.now() - 1200000
+        },
+        {
+          id: 'sample-5',
+          title: 'Follow-up konfirmasi jadwal kirim & invoice pelunasan',
+          category: 'waiting',
+          priority: 'urgent',
+          pic: 'PT Karya Teknik (Pak Hendra)',
+          dueDate: getRelativeDateTime(-1, 10, 0), // Sengaja dibuat overdue (kemarin)
+          notes: 'PO #8821 sudah dikirim 2 hari lalu, belum ada balasan.',
+          completed: false,
+          isSample: true,
+          createdAt: Date.now() - 86400000
+        },
+        {
+          id: 'sample-6',
+          title: 'Menunggu approval budget lembur operasional minggu ini',
+          category: 'waiting',
+          priority: 'normal',
+          pic: 'Manager Operasional',
+          dueDate: getRelativeDateTime(0, 14, 0), // Jatuh tempo hari ini
+          notes: 'Email pengajuan terkirim kemarin sore.',
+          completed: false,
+          isSample: true,
+          createdAt: Date.now() - 50000000
+        },
+        {
+          id: 'sample-7',
+          title: 'Rekap laporan harian & update log PR/PO di Google Sheets',
+          category: 'routine',
+          priority: 'normal',
+          pic: 'Internal',
+          dueDate: '',
+          notes: 'Wajib beres setiap Jumat jam 16.00.',
+          completed: false,
+          isSample: true,
+          createdAt: Date.now() - 90000000
+        },
+        {
+          id: 'sample-8',
+          title: 'Cek stok ATK & kebutuhan consumable operasional',
+          category: 'routine',
+          priority: 'normal',
+          pic: 'Admin GA',
+          dueDate: '',
+          notes: '',
+          completed: false,
+          isSample: true,
+          createdAt: Date.now() - 95000000
+        }
+      ];
+    }
+
+    // ==========================================
+    // INITIALIZATION
+    // ==========================================
+    function initApp() {
+      // Load Theme
+      const savedTheme = localStorage.getItem(THEME_KEY);
+      if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      }
+
+      // Load Tasks
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          tasks = JSON.parse(raw);
+        } else {
+          tasks = getInitialSampleTasks();
+          saveToStorage();
+        }
+      } catch (e) {
+        console.error('Gagal memuat data:', e);
+        tasks = [];
+      }
+
+      updateMobileTabUI();
+      renderBoard();
+      lucide.createIcons();
+    }
+
+    function saveToStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+
+    // ==========================================
+    // THEME & RESPONSIVE NAVIGATION
+    // ==========================================
+    function toggleDarkMode() {
+      const html = document.documentElement;
+      html.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, html.classList.contains('dark') ? 'dark' : 'light');
+    }
+
+    function setMobileTab(tab) {
+      activeMobileTab = tab;
+      updateMobileTabUI();
+      renderBoard();
+    }
+
+    function updateMobileTabUI() {
+      const tabs = ['today', 'inbox', 'waiting', 'routine'];
+      tabs.forEach((t) => {
+        const btn = document.getElementById(`tab-${t}`);
+        if (!btn) return;
+        if (t === activeMobileTab) {
+          btn.className = 'mobile-tab-btn py-2 px-1 rounded-xl text-xs font-bold text-center bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs transition';
+        } else {
+          btn.className = 'mobile-tab-btn py-2 px-1 rounded-xl text-xs font-medium text-center text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+        }
+      });
+
+      // Pada layar < 1024px (lg), hanya tampilkan kolom tab aktif
+      const isDesktop = window.innerWidth >= 1024;
+      tabs.forEach((t) => {
+        const col = document.getElementById(`col-${t}`);
+        if (!col) return;
+        if (isDesktop || t === activeMobileTab) {
+          col.classList.remove('hidden');
+        } else {
+          col.classList.add('hidden');
+        }
+      });
+    }
+
+    window.addEventListener('resize', updateMobileTabUI);
+
+    // ==========================================
+    // DATE & STATUS HELPERS
+    // ==========================================
+    function getDueStatus(dueDateStr) {
+      if (!dueDateStr) return null;
+      const due = new Date(dueDateStr);
+      if (isNaN(due.getTime())) return null;
+
+      const now = new Date();
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const tomorrowStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+
+      const formatted = due.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
+      if (due < now) {
+        return { type: 'overdue', label: `Overdue • ${formatted}` };
+      } else if (due >= todayStart && due < tomorrowStart) {
+        return { type: 'today', label: `Jatuh Tempo Hari Ini • ${formatted}` };
+      } else {
+        return { type: 'upcoming', label: formatted };
+      }
+    }
+
+    // ==========================================
+    // RENDER BOARD & CARDS
+    // ==========================================
+    function renderBoard() {
+      const searchQuery = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+
+      // Cek apakah masih ada data contoh
+      const hasSample = tasks.some((t) => t.isSample);
+      const sampleBanner = document.getElementById('sampleBanner');
+      if (hasSample) {
+        sampleBanner.classList.remove('hidden');
+      } else {
+        sampleBanner.classList.add('hidden');
+      }
+
+      const categories = ['today', 'inbox', 'waiting', 'routine'];
+      const filteredActive = tasks.filter((t) => {
+        if (t.completed) return false;
+        if (!searchQuery) return true;
+        return (
+          t.title.toLowerCase().includes(searchQuery) ||
+          (t.pic && t.pic.toLowerCase().includes(searchQuery)) ||
+          (t.notes && t.notes.toLowerCase().includes(searchQuery))
+        );
+      });
+
+      // Render tiap kolom
+      categories.forEach((cat) => {
+        const container = document.getElementById(`list-${cat}`);
+        let catTasks = filteredActive.filter((t) => t.category === cat);
+
+        // Urutkan: Urgent di atas, lalu berdasarkan jadwal follow-up terdekat
+        catTasks.sort((a, b) => {
+          if (a.priority === 'urgent' && b.priority !== 'urgent') return -1;
+          if (a.priority !== 'urgent' && b.priority === 'urgent') return 1;
+          if (a.dueDate && b.dueDate) return new Date(a.dueDate) - new Date(b.dueDate);
+          if (a.dueDate) return -1;
+          if (b.dueDate) return 1;
+          return b.createdAt - a.createdAt;
+        });
+
+        if (catTasks.length === 0) {
+          container.innerHTML = `
+            <div class="py-8 px-3 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+              <p class="text-xs text-slate-400 dark:text-slate-500">Belum ada task di daftar ini</p>
+            </div>
+          `;
+        } else {
+          container.innerHTML = catTasks.map((task) => createTaskCardHTML(task)).join('');
+        }
+      });
+
+      // Update Counters & Focus Limit Warning
+      const activeTodayCount = tasks.filter((t) => !t.completed && t.category === 'today').length;
+      const activeInboxCount = tasks.filter((t) => !t.completed && t.category === 'inbox').length;
+      const activeWaitingTasks = tasks.filter((t) => !t.completed && t.category === 'waiting');
+      const overdueWaitingCount = activeWaitingTasks.filter((t) => {
+        const st = getDueStatus(t.dueDate);
+        return st && (st.type === 'overdue' || st.type === 'today');
+      }).length;
+      const completedTasks = tasks.filter((t) => t.completed);
+
+      document.getElementById('badge-today').textContent = `${activeTodayCount}/5`;
+      document.getElementById('badge-inbox').textContent = activeInboxCount;
+      document.getElementById('badge-waiting').textContent = activeWaitingTasks.length;
+
+      // Update Mobile Tab Labels with count
+      document.getElementById('tab-today').textContent = `1. Hari Ini (${activeTodayCount})`;
+      document.getElementById('tab-inbox').textContent = `2. Masuk (${activeInboxCount})`;
+      document.getElementById('tab-waiting').textContent = `3. Waiting (${activeWaitingTasks.length})`;
+
+      // Warning batas maksimal 5 task fokus utama
+      const focusWarn = document.getElementById('focusLimitWarning');
+      if (activeTodayCount > 5) {
+        focusWarn.classList.remove('hidden');
+        document.getElementById('badge-today').className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300';
+      } else {
+        focusWarn.classList.add('hidden');
+        document.getElementById('badge-today').className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300';
+      }
+
+      // Top Summary Stats
+      document.getElementById('statFocus').textContent = `Fokus Hari Ini: ${activeTodayCount}/5`;
+      const statOverdueEl = document.getElementById('statOverdue');
+      statOverdueEl.textContent = `Follow-Up Jatuh Tempo: ${overdueWaitingCount}`;
+      if (overdueWaitingCount > 0) {
+        statOverdueEl.className = 'px-3 py-1.5 rounded-xl font-semibold bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 shadow-xs';
+      } else {
+        statOverdueEl.className = 'px-3 py-1.5 rounded-xl font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 shadow-xs';
+      }
+      document.getElementById('statDone').textContent = `Selesai: ${completedTasks.length}`;
+
+      // Render Completed Section
+      document.getElementById('completedCountBadge').textContent = completedTasks.length;
+      const clearCompBtn = document.getElementById('clearCompletedBtn');
+      if (completedTasks.length > 0) {
+        clearCompBtn.classList.remove('hidden');
+      } else {
+        clearCompBtn.classList.add('hidden');
+      }
+
+      const compContainer = document.getElementById('list-completed');
+      if (completedTasks.length === 0) {
+        compContainer.innerHTML = `<p class="text-xs text-slate-400 col-span-full text-center py-4">Belum ada task yang dicentang selesai.</p>`;
+      } else {
+        compContainer.innerHTML = completedTasks
+          .map(
+            (t) => `
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-start justify-between gap-2 opacity-80">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <button onclick="toggleComplete('${t.id}')" class="mt-0.5 text-emerald-600 dark:text-emerald-400 hover:scale-110 transition" title="Kembalikan ke daftar aktif">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              </button>
+              <div class="min-w-0">
+                <p class="text-xs font-medium line-through text-slate-500 dark:text-slate-400 break-words">${escapeHTML(t.title)}</p>
+                ${t.pic ? `<span class="text-[11px] text-slate-400">PIC: ${escapeHTML(t.pic)}</span>` : ''}
+              </div>
+            </div>
+            <button onclick="deleteTask('${t.id}')" class="p-1 text-slate-400 hover:text-rose-600 transition shrink-0" title="Hapus permanen">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `
+          )
+          .join('');
+      }
+
+      lucide.createIcons();
+    }
+
+    function createTaskCardHTML(task) {
+      const dueStatus = getDueStatus(task.dueDate);
+      const isUrgent = task.priority === 'urgent';
+
+      let borderClass = 'border-slate-200 dark:border-slate-800';
+      if (dueStatus && dueStatus.type === 'overdue') {
+        borderClass = 'border-rose-300 dark:border-rose-800 bg-rose-50/30 dark:bg-rose-950/20';
+      } else if (isUrgent) {
+        borderClass = 'border-amber-300 dark:border-amber-800/80';
+      }
+
+      // Badge Jadwal / Overdue
+      let dueBadgeHTML = '';
+      if (dueStatus) {
+        if (dueStatus.type === 'overdue') {
+          dueBadgeHTML = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"><i data-lucide="alert-circle" class="w-3 h-3"></i> ${dueStatus.label}</span>`;
+        } else if (dueStatus.type === 'today') {
+          dueBadgeHTML = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"><i data-lucide="clock" class="w-3 h-3"></i> ${dueStatus.label}</span>`;
+        } else {
+          dueBadgeHTML = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><i data-lucide="calendar" class="w-3 h-3"></i> ${dueStatus.label}</span>`;
+        }
+      }
+
+      // Quick Move Buttons sesuai alur kerja operasional
+      let quickMoveButtons = '';
+      if (task.category === 'inbox') {
+        quickMoveButtons = `
+          <button onclick="quickMoveTask('${task.id}', 'today')" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:text-indigo-300 transition">
+            → Fokus Hari Ini
+          </button>
+          <button onclick="quickMoveTask('${task.id}', 'waiting')" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/70 dark:text-rose-300 transition">
+            → Waiting
+          </button>
+        `;
+      } else if (task.category === 'today') {
+        quickMoveButtons = `
+          <button onclick="quickMoveTask('${task.id}', 'waiting')" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/70 dark:text-rose-300 transition" title="Bagian kita selesai, oper ke daftar follow-up">
+            → Oper ke Waiting
+          </button>
+        `;
+      } else if (task.category === 'waiting') {
+        quickMoveButtons = `
+          <button onclick="quickMoveTask('${task.id}', 'today')" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:text-indigo-300 transition">
+            → Eksekusi Hari Ini
+          </button>
+        `;
+      } else if (task.category === 'routine') {
+        quickMoveButtons = `
+          <button onclick="quickMoveTask('${task.id}', 'today')" class="px-2 py-1 rounded-lg text-[11px] font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:text-indigo-300 transition">
+            → Kerjakan Hari Ini
+          </button>
+        `;
+      }
+
+      return `
+        <div class="group p-3.5 rounded-xl bg-white dark:bg-slate-900 border ${borderClass} shadow-2xs hover:shadow-sm transition-all">
+          <div class="flex items-start gap-2.5">
+            <!-- Checkbox Selesai -->
+            <button onclick="toggleComplete('${task.id}')" class="mt-0.5 w-5 h-5 rounded-md border-2 border-slate-300 dark:border-slate-600 hover:border-emerald-500 dark:hover:border-emerald-400 flex items-center justify-center shrink-0 transition" title="Tandai Selesai">
+              <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 opacity-0 hover:opacity-40 transition"></span>
+            </button>
+
+            <!-- Content -->
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100 leading-snug break-words">
+                  ${escapeHTML(task.title)}
+                </h3>
+                <!-- Edit / Delete -->
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <button onclick="openTaskModal(null, '${task.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Edit Task">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="deleteTask('${task.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition" title="Hapus Task">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Badges Row -->
+              <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                ${isUrgent ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">Urgent</span>` : ''}
+                ${task.pic ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"><i data-lucide="user" class="w-3 h-3 text-slate-400"></i> ${escapeHTML(task.pic)}</span>` : ''}
+                ${dueBadgeHTML}
+              </div>
+
+              <!-- Notes -->
+              ${task.notes ? `<p class="mt-2 text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-800 break-words">${escapeHTML(task.notes)}</p>` : ''}
+
+              <!-- Quick Move Footer -->
+              <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${quickMoveButtons}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ==========================================
+    // TASK CRUD & WORKFLOW ACTIONS
+    // ==========================================
+    function openTaskModal(defaultCategory = 'today', editId = null) {
+      const modal = document.getElementById('taskModal');
+      const form = document.getElementById('taskForm');
+      form.reset();
+
+      if (editId) {
+        const task = tasks.find((t) => t.id === editId);
+        if (!task) return;
+        document.getElementById('taskModalTitle').textContent = 'Edit Task';
+        document.getElementById('taskId').value = task.id;
+        document.getElementById('taskTitle').value = task.title;
+        document.getElementById('taskCategory').value = task.category;
+        document.getElementById('taskPriority').value = task.priority;
+        document.getElementById('taskPic').value = task.pic || '';
+        document.getElementById('taskDueDate').value = task.dueDate || '';
+        document.getElementById('taskNotes').value = task.notes || '';
+      } else {
+        document.getElementById('taskModalTitle').textContent = 'Tambah Task Baru';
+        document.getElementById('taskId').value = '';
+        document.getElementById('taskCategory').value = defaultCategory || activeMobileTab || 'today';
+        // Jika langsung tambah di Waiting, beri default reminder besok jam 10 pagi agar praktis
+        if (defaultCategory === 'waiting') {
+          document.getElementById('taskDueDate').value = getRelativeDateTime(1, 10, 0);
+        }
+      }
+
+      modal.classList.remove('hidden');
+      setTimeout(() => document.getElementById('taskTitle').focus(), 50);
+    }
+
+    function closeTaskModal() {
+      document.getElementById('taskModal').classList.add('hidden');
+    }
+
+    function saveTask(e) {
+      e.preventDefault();
+      const id = document.getElementById('taskId').value;
+      const title = document.getElementById('taskTitle').value.trim();
+      const category = document.getElementById('taskCategory').value;
+      const priority = document.getElementById('taskPriority').value;
+      const pic = document.getElementById('taskPic').value.trim();
+      const dueDate = document.getElementById('taskDueDate').value;
+      const notes = document.getElementById('taskNotes').value.trim();
+
+      if (!title) return;
+
+      if (id) {
+        const idx = tasks.findIndex((t) => t.id === id);
+        if (idx !== -1) {
+          tasks[idx] = {
+            ...tasks[idx],
+            title,
+            category,
+            priority,
+            pic,
+            dueDate,
+            notes,
+            isSample: false
+          };
+          showToast('Task berhasil diperbarui');
+        }
+      } else {
+        const newTask = {
+          id: 'task-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6),
+          title,
+          category,
+          priority,
+          pic,
+          dueDate,
+          notes,
+          completed: false,
+          isSample: false,
+          createdAt: Date.now()
+        };
+        tasks.unshift(newTask);
+        showToast('Task baru ditambahkan');
+      }
+
+      saveToStorage();
+      closeTaskModal();
+      renderBoard();
+    }
+
+    function quickMoveTask(id, targetCategory) {
+      const idx = tasks.findIndex((t) => t.id === id);
+      if (idx === -1) return;
+
+      tasks[idx].category = targetCategory;
+
+      // Jika dipindah ke Waiting dan belum ada tanggal follow-up, otomatis pasang H+1 jam 10:00
+      if (targetCategory === 'waiting' && !tasks[idx].dueDate) {
+        tasks[idx].dueDate = getRelativeDateTime(1, 10, 0);
+        showToast('Dipindah ke Waiting (Reminder otomatis H+1 jam 10:00)');
+      } else {
+        const names = {
+          today: '1. Hari Ini (Fokus)',
+          inbox: '2. Mendadak / Masuk',
+          waiting: '3. Waiting / Follow-Up',
+          routine: '4. Rutin Mingguan'
+        };
+        showToast(`Dipindah ke ${names[targetCategory]}`);
+      }
+
+      saveToStorage();
+      renderBoard();
+    }
+
+    function toggleComplete(id) {
+      const idx = tasks.findIndex((t) => t.id === id);
+      if (idx === -1) return;
+
+      tasks[idx].completed = !tasks[idx].completed;
+      saveToStorage();
+      renderBoard();
+
+      if (tasks[idx].completed) {
+        showToast('Mantap! Task selesai dikerjakan');
+      } else {
+        showToast('Task dikembalikan ke daftar aktif');
+      }
+    }
+
+    function deleteTask(id) {
+      tasks = tasks.filter((t) => t.id !== id);
+      saveToStorage();
+      renderBoard();
+      showToast('Task dihapus');
+    }
+
+    function resetWeeklyTasks() {
+      openConfirmModal(
+        'Reset Checklist Rutin Mingguan?',
+        'Semua task berkategori "4. Rutin Mingguan" yang sudah dicentang selesai akan diaktifkan kembali untuk minggu baru.',
+        () => {
+          let count = 0;
+          tasks.forEach((t) => {
+            if (t.category === 'routine' && t.completed) {
+              t.completed = false;
+              count++;
+            }
+          });
+          saveToStorage();
+          renderBoard();
+          showToast(count > 0 ? `${count} task rutin diaktifkan kembali` : 'Semua task rutin sudah aktif');
+        }
+      );
+    }
+
+    function clearSampleData() {
+      openConfirmModal(
+        'Hapus Semua Data Contoh?',
+        'Seluruh task contoh akan dihapus agar kamu bisa mulai mengisi daftar kerjaanmu sendiri dari nol.',
+        () => {
+          tasks = tasks.filter((t) => !t.isSample);
+          saveToStorage();
+          renderBoard();
+          showToast('Data contoh berhasil dibersihkan');
+        }
+      );
+    }
+
+    function clearCompletedTasks() {
+      openConfirmModal(
+        'Bersihkan Riwayat Selesai?',
+        'Semua task yang sudah dicentang selesai akan dihapus permanen.',
+        () => {
+          tasks = tasks.filter((t) => !t.completed);
+          saveToStorage();
+          renderBoard();
+          showToast('Daftar task selesai dibersihkan');
+        }
+      );
+    }
+
+    function toggleCompletedSection() {
+      isCompletedOpen = !isCompletedOpen;
+      const wrapper = document.getElementById('completedListWrapper');
+      const chevron = document.getElementById('completedChevron');
+      if (isCompletedOpen) {
+        wrapper.classList.remove('hidden');
+        chevron.classList.add('rotate-180');
+      } else {
+        wrapper.classList.add('hidden');
+        chevron.classList.remove('rotate-180');
+      }
+    }
+
+    // ==========================================
+    // MODALS (GUIDE, BACKUP, CONFIRM)
+    // ==========================================
+    function openGuideModal() {
+      document.getElementById('guideModal').classList.remove('hidden');
+    }
+    function closeGuideModal() {
+      document.getElementById('guideModal').classList.add('hidden');
+    }
+
+    function openBackupModal() {
+      document.getElementById('backupModal').classList.remove('hidden');
+    }
+    function closeBackupModal() {
+      document.getElementById('backupModal').classList.add('hidden');
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      pendingConfirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      pendingConfirmCallback = null;
+    }
+    document.getElementById('confirmOkBtn').addEventListener('click', () => {
+      if (pendingConfirmCallback) pendingConfirmCallback();
+      closeConfirmModal();
+    });
+
+    // ==========================================
+    // EXPORT & IMPORT JSON
+    // ==========================================
+    function exportJSON() {
+      const dataStr = JSON.stringify(tasks, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `taskops-backup-${today}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('File backup JSON berhasil diunduh');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (!Array.isArray(imported)) {
+            throw new Error('Format file tidak valid');
+          }
+          tasks = imported;
+          saveToStorage();
+          renderBoard();
+          closeBackupModal();
+          showToast(`Berhasil memulihkan ${tasks.length} task`);
+        } catch (err) {
+          showToast('Gagal membaca file JSON. Pastikan format benar.', true);
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    // ==========================================
+    // UTILITIES (TOAST & XSS ESCAPE)
+    // ==========================================
+    function showToast(message, isError = false) {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 border transition-all duration-300 ${
+        isError
+          ? 'bg-rose-600 text-white border-rose-700'
+          : 'bg-slate-900 text-white border-slate-800 dark:bg-white dark:text-slate-900 dark:border-slate-200'
+      }`;
+      toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-1');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function escapeHTML(str) {
+      if (!str) return '';
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Start App on Load
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
